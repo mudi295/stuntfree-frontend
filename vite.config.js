@@ -5,6 +5,6 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [
     react(),
-    tailwindcss(), // Daftarkan plugin di sini
+    tailwindcss(), 
   ],
 })
