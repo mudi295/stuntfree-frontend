@@ -1,41 +1,64 @@
 import { useState } from "react";
 import LandingPage from "./components/LandingPage";
+import AuthPage from "./components/AuthPage";
 import DashboardMain from "./components/DashboardMain";
-import ChatWidget from "./components/ChatWidget";
 
 export default function App() {
-  // Jalur pertama: Tampilkan Landing Page megahmu
-  const [view, setView] = useState("landing"); 
+  // State navigasi halaman: 'landing' | 'auth' | 'dashboard'
+  const [view, setView] = useState("landing");
+  
+  // State penampung data session user dari SQLite
+  const [user, setUser] = useState(null);
 
-  // State Global: Data anak yang akan dibaca oleh Dashboard & ChatWidget
+  // State global rekam medis anak untuk sinkronisasi antarmuka AI
   const [childContext, setChildContext] = useState({
     nama_anak: "",
     jenis_kelamin: "Laki-laki",
     usia_bulan: "",
     berat_kg: "",
     tinggi_cm: "",
-    kategori: "Belum Diperiksa", // Status awal sebelum dihitung
-    waktu_pemulihan: "",
+    kategori: "",
+    waktu_pemulihan: ""
   });
 
+  // Fungsi penanganan operasi Logout
+  const handleLogout = async () => {
+    try {
+      await fetch("http://localhost:9910/api/logout", {
+        method: "POST",
+        credentials: "include"
+      });
+    } catch (err) {
+      console.error("Gagal kontak server saat logout:", err);
+    }
+    setUser(null);
+    setView("landing");
+  };
+
   return (
-    <>
-      {/* 1. Mengintegrasikan Landing Page milikmu */}
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
+      
+      {/* 🏛️ TAMPILAN 1: LANDING PAGE */}
       {view === "landing" && (
-        <LandingPage onStartApp={() => setView("dashboard")} />
+        <LandingPage user={user} setView={setView} />
       )}
 
-      {/* 2. Mengintegrasikan Daleman Dashboard fokusmu */}
+      {/* 🏛️ TAMPILAN 2: HALAMAN AUTH LOGIN & REGISTER */}
+      {view === "auth" && (
+        <AuthPage setUser={setUser} setView={setView} />
+      )}
+
+      {/* 🏛️ TAMPILAN 3: DASHBOARD UTAMA */}
       {view === "dashboard" && (
         <DashboardMain 
-          childContext={childContext} 
-          setChildContext={setChildContext} 
+          user={user}
+          childContext={childContext}
+          setChildContext={setChildContext}
+          onLogout={handleLogout}
           setView={setView}
         />
       )}
-      
-      {/* 3. Widget Chatbot yang selalu ikut memperbarui data */}
-      <ChatWidget childContext={childContext} />
-    </>
+
+    </div>
   );
 }

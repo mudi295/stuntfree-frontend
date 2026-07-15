@@ -1,103 +1,344 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+
+const API_BASE = "http://localhost:9910";
+
+/* ==========================================================================
+   Token & style sama persis dengan LandingPage.jsx / AuthPage.jsx.
+   ========================================================================== */
+
+const FONT_IMPORT = `
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,500&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=JetBrains+Mono:wght@400;500;700&display=swap');
+`;
+
+const STYLES = `
+:root{
+  --mint-50:#F7FEFB;
+  --mint-100:#E8FBF2;
+  --mint-150:#DBF9EC;
+  --teal-500:#0EA385;
+  --emerald-500:#10B981;
+  --mint-400:#52C3A6;
+  --teal-600:#12A287;
+  --ink-900:#0A2E26;
+  --ink-700:#22483F;
+  --ink-500:#5C7B72;
+  --ink-300:#8FAAA1;
+  --line:#CFF1E3;
+}
+
+.sf-root{
+  background:var(--mint-50);
+  color:var(--ink-900);
+  font-family:'Plus Jakarta Sans', sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.sf-display{ font-family:'Fraunces', serif; }
+.sf-mono{ font-family:'JetBrains Mono', monospace; letter-spacing:0.02em; }
+
+.sf-reveal{
+  opacity:0;
+  transform:translateY(20px);
+  transition:opacity 0.6s cubic-bezier(.16,1,.3,1), transform 0.6s cubic-bezier(.16,1,.3,1);
+}
+.sf-reveal.sf-in{ opacity:1; transform:translateY(0); }
+@media (prefers-reduced-motion: reduce){
+  .sf-reveal{ transition-duration:0.01s !important; transform:none !important; }
+}
+
+.sf-input{
+  width:100%;
+  padding:0.55rem 0.75rem;
+  font-size:0.75rem;
+  border:1px solid var(--line);
+  border-radius:0.75rem;
+  outline:none;
+  background:white;
+  color:var(--ink-900);
+  transition:border-color .25s ease, box-shadow .25s ease;
+}
+.sf-input::placeholder{ color:var(--ink-300); }
+.sf-input:focus{
+  border-color:var(--teal-500);
+  box-shadow:0 0 0 3px rgba(14,163,133,0.15);
+}
+.sf-input:disabled{ opacity:0.6; cursor:not-allowed; }
+
+.sf-btn-primary{ position:relative; overflow:hidden; }
+.sf-btn-primary::before{
+  content:"";
+  position:absolute; top:0; left:-60%;
+  width:40%; height:100%;
+  background:linear-gradient(120deg, transparent, rgba(255,255,255,0.35), transparent);
+  transform:skewX(-20deg);
+  transition:left .7s ease;
+}
+.sf-btn-primary:hover:not(:disabled)::before{ left:130%; }
+
+.sf-card{ transition:transform .4s cubic-bezier(.16,1,.3,1), box-shadow .4s ease, border-color .4s ease; }
+.sf-card:hover{ box-shadow:0 20px 40px -20px rgba(10,46,38,0.16); }
+
+.sf-status-card{ transition:background-color .5s ease, border-color .5s ease, color .5s ease; }
+
+@keyframes sfPulse{
+  0%,100%{ opacity:1; box-shadow:0 0 0 0 rgba(16,185,129,0.5); }
+  50%{ opacity:.6; box-shadow:0 0 0 6px rgba(16,185,129,0); }
+}
+.sf-pulse-dot{ animation:sfPulse 2s ease-in-out infinite; }
+
+@keyframes sfBubbleIn{
+  from{ opacity:0; transform:translateY(10px) scale(0.98); }
+  to{ opacity:1; transform:translateY(0) scale(1); }
+}
+.sf-bubble{ animation:sfBubbleIn 0.35s cubic-bezier(.16,1,.3,1); }
+@media (prefers-reduced-motion: reduce){
+  .sf-bubble{ animation:none; }
+  .sf-pulse-dot{ animation:none; }
+}
+
+@keyframes sfSpin{ to{ transform:rotate(360deg); } }
+.sf-spin{ animation:sfSpin 0.9s linear infinite; display:inline-block; }
+
+.sf-link{ position:relative; }
+.sf-link::after{
+  content:"";
+  position:absolute; left:0; bottom:-4px;
+  width:0; height:2px;
+  background:var(--teal-500);
+  transition:width .3s ease;
+}
+.sf-link:hover::after{ width:100%; }
+
+.sf-scrollbar::-webkit-scrollbar{ width:6px; }
+.sf-scrollbar::-webkit-scrollbar-thumb{ background:var(--line); border-radius:999px; }
+.sf-scrollbar::-webkit-scrollbar-track{ background:transparent; }
+`;
+
+function useReveal() {
+  const [ref, setRef] = useState(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    if (!ref) return;
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setInView(true);
+          obs.disconnect();
+        }
+      },
+      { threshold: 0.1 }
+    );
+    obs.observe(ref);
+    return () => obs.disconnect();
+  }, [ref]);
+
+  return [setRef, inView];
+}
+
+function Reveal({ as: Tag = "div", className = "", children, ...rest }) {
+  const [setRef, inView] = useReveal();
+  return (
+    <Tag ref={setRef} className={`sf-reveal ${inView ? "sf-in" : ""} ${className}`} {...rest}>
+      {children}
+    </Tag>
+  );
+}
+
+const STATUS_TONE = {
+  Normal: { bg: "rgba(16,185,129,0.08)", border: "var(--line)", text: "var(--teal-600)", badgeBg: "var(--emerald-500)", label: "✅ Optimal" },
+  "Risiko Stunting": { bg: "rgba(245,165,36,0.08)", border: "#FCE3B0", text: "#92600A", badgeBg: "#F5A524", label: "⚠️ Waspada" },
+  Stunting: { bg: "rgba(220,38,38,0.06)", border: "#FBD1D1", text: "#B91C1C", badgeBg: "#DC2626", label: "🚨 Intervensi" },
+  default: { bg: "var(--mint-50)", border: "var(--line)", text: "var(--ink-300)", badgeBg: null, label: null },
+};
 
 export default function DashboardMain({ user, childContext, setChildContext, onLogout, setView }) {
-  // State lokal form input di dalam dashboard
   const [formData, setFormData] = useState({
-    nama_anak: childContext.nama_anak,
-    jenis_kelamin: childContext.jenis_kelamin,
-    usia_bulan: childContext.usia_bulan,
-    berat_kg: childContext.berat_kg,
-    tinggi_cm: childContext.tinggi_cm,
+    nama_anak: childContext?.nama_anak || "",
+    jenis_kelamin: childContext?.jenis_kelamin || "Laki-laki",
+    usia_bulan: childContext?.usia_bulan || "",
+    berat_kg: childContext?.berat_kg || "",
+    tinggi_cm: childContext?.tinggi_cm || "",
   });
 
-  // Logika Prediksi Simulasi
-  const handlePredictSubmit = (e) => {
+  const [isLoading, setIsLoading] = useState(false);
+
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatHistory, setChatHistory] = useState([
+    {
+      sender: "gemma",
+      text: "Halo Ayah/Bunda! Saya Gemma AI+. Setelah mengisi data antropometri anak di sebelah kiri, Ayah/Bunda bisa menanyakan rekomendasi gizi harian khusus yang sesuai dengan kondisi si kecil di sini.",
+    },
+  ]);
+
+  const chatEndRef = useRef(null);
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatHistory, chatLoading]);
+
+  const handlePredictSubmit = async (e) => {
     e.preventDefault();
-    
-    let statusKategori = "Normal";
-    let estimasiPemulihan = "";
-    const usia = parseInt(formData.usia_bulan);
-    const tinggi = parseFloat(formData.tinggi_cm);
+    setIsLoading(true);
+    try {
+      const response = await fetch(`${API_BASE}/api/predict`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_id: user?.id,
+          nama_anak: formData.nama_anak,
+          jenis_kelamin: formData.jenis_kelamin,
+          usia_bulan: parseInt(formData.usia_bulan),
+          berat_kg: parseFloat(formData.berat_kg),
+          tinggi_cm: parseFloat(formData.tinggi_cm),
+        }),
+      });
+      const hasilML = await response.json();
+      if (!response.ok) throw new Error(hasilML.error || "Respon server bermasalah.");
 
-    if (usia >= 12 && usia <= 24) {
-      if (tinggi < 72) {
-        statusKategori = "Stunting";
-        estimasiPemulihan = "6 - 8 Bulan Intervensi Medis & Gizi Intensif";
-      } else if (tinggi >= 72 && tinggi <= 76) {
-        statusKategori = "Risiko Stunting";
-        estimasiPemulihan = "3 - 4 Bulan Optimalisasi Protein Hewani & Pangan Lokal";
-      } else {
-        statusKategori = "Normal";
-        estimasiPemulihan = "";
-      }
-    } else {
-      if (tinggi < 80) {
-        statusKategori = "Risiko Stunting";
-        estimasiPemulihan = "3 Bulan Pemantauan Ketat Puskesmas";
-      }
+      setChildContext({
+        ...formData,
+        kategori: hasilML.kategori,
+        waktu_pemulihan: hasilML.waktu_pemulihan,
+      });
+
+      setChatHistory((prev) => [
+        ...prev,
+        {
+          sender: "gemma",
+          text: `📢 Hasil analisis keluar! Status gizi ${formData.nama_anak} terdeteksi: **${hasilML.kategori}**. Silakan ketik perintah seperti *"Beri rekomendasi menu makanan harian"* atau *"Apa yang harus saya lakukan harian?"* untuk panduan gizi terstruktur dari saya.`,
+        },
+      ]);
+    } catch (error) {
+      alert(error.message || "Gagal terhubung ke server Flask!");
+    } finally {
+      setIsLoading(false);
     }
-
-    // Update state global di App.jsx
-    setChildContext({
-      ...formData,
-      kategori: statusKategori,
-      waktu_pemulihan: estimasiPemulihan
-    });
   };
 
+  const handleSendChat = async (e) => {
+    e.preventDefault();
+    if (!chatInput.trim() || chatLoading) return;
+
+    const userMessage = chatInput;
+    setChatInput("");
+    setChatLoading(true);
+
+    setChatHistory((prev) => [...prev, { sender: "user", text: userMessage }]);
+
+    try {
+      const response = await fetch(`${API_BASE}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: userMessage,
+          kategori: childContext?.kategori || "Belum Mengisi Form",
+          nama_anak: childContext?.nama_anak || formData.nama_anak,
+          usia_bulan: childContext?.usia_bulan || formData.usia_bulan,
+          berat_kg: childContext?.berat_kg || formData.berat_kg,
+          tinggi_cm: childContext?.tinggi_cm || formData.tinggi_cm,
+          waktu_pemulihan: childContext?.waktu_pemulihan || "",
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Gagal memanggil Gemma AI");
+
+      const balasan = data.reply || data.balasan || "Maaf, tidak ada balasan dari AI.";
+      setChatHistory((prev) => [...prev, { sender: "gemma", text: balasan }]);
+    } catch (error) {
+      setChatHistory((prev) => [...prev, { sender: "gemma", text: `❌ Maaf, koneksi terputus. Eror: ${error.message}` }]);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const tone = STATUS_TONE[childContext?.kategori] || STATUS_TONE.default;
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col">
-      {/* Header Dashboard */}
-      <header className="bg-white shadow-2xs border-b border-slate-200 p-4 sticky top-0 z-50">
+    <div className="sf-root min-h-screen flex flex-col">
+      <style>{FONT_IMPORT}</style>
+      <style>{STYLES}</style>
+
+      {/* ============ HEADER DASHBOARD (selaras Landing & Auth) ============ */}
+      <header className="bg-white border-b p-4 sticky top-0 z-50" style={{ borderColor: "var(--line)", boxShadow: "0 4px 20px -12px rgba(10,46,38,0.12)" }}>
         <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <h1 className="text-xl font-bold text-blue-600 flex items-center gap-2 cursor-pointer" onClick={() => setView("landing")}>
-            ✨ StuntFree <span className="text-emerald-600">AI+</span>
-          </h1>
+          <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => setView("landing")}>
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-black text-sm shadow-md sf-display"
+              style={{ background: "linear-gradient(135deg,#0EA385,#12A287)" }}
+            >
+              S+
+            </div>
+            <span className="text-lg font-extrabold tracking-tight sf-display" style={{ color: "var(--ink-900)" }}>
+              StuntFree <span style={{ color: "var(--teal-500)" }}>AI+</span>
+            </span>
+          </div>
+
           <div className="flex items-center space-x-3">
-            <span className="text-xs px-2 py-1 bg-slate-100 text-slate-600 border border-slate-200 rounded-md font-mono hidden sm:inline">
+            <span
+              className="text-xs px-2 py-1 border rounded-md sf-mono hidden sm:inline-block"
+              style={{ background: "var(--mint-100)", color: "var(--teal-600)", borderColor: "var(--line)" }}
+            >
               Gemma Hackathon 2026
             </span>
-            <div className="flex items-center gap-2 border-l pl-3 border-slate-200">
-              <span className="text-xs font-medium text-slate-600">👋 {user?.name || "Kader Posyandu"}</span>
-              <button onClick={onLogout} className="text-xs font-semibold text-red-500 hover:text-red-700 px-2 py-1 rounded-md hover:bg-red-50 transition">Keluar</button>
+            <div className="flex items-center gap-2 border-l pl-3" style={{ borderColor: "var(--line)" }}>
+              <span className="text-xs font-medium hidden sm:inline" style={{ color: "var(--ink-500)" }}>
+                👋 {user?.nama_orang_tua || "Orang Tua"}
+              </span>
+              <button
+                onClick={onLogout}
+                className="text-xs font-semibold px-2 py-1 rounded-md transition sf-link"
+                style={{ color: "#DC2626" }}
+              >
+                Keluar
+              </button>
             </div>
           </div>
         </div>
       </header>
 
-      {/* Konten Utama Grid Dua Kolom */}
+      {/* ============ KONTEN GRID ============ */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* KOLOM KIRI: FORM DATA DIRI & ANTROPOMETRI */}
+        {/* KOLOM KIRI: FORM ANTROPOMETRI */}
         <section className="lg:col-span-5 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs">
+          <Reveal className="sf-card bg-white border p-6 rounded-2xl" style={{ borderColor: "var(--line)" }}>
             <div className="flex items-center gap-2.5 mb-5">
-              <span className="p-2 bg-blue-50 text-blue-600 rounded-xl text-lg">📝</span>
+              <span className="p-2 rounded-xl text-lg" style={{ background: "var(--mint-100)", color: "var(--teal-500)" }}>
+                📝
+              </span>
               <div>
-                <h2 className="font-bold text-slate-900 text-sm sm:text-base">Input Antropometri Anak</h2>
-                <p className="text-[11px] text-slate-400 font-medium">Masukkan data fisik valid sesuai KMS Posyandu</p>
+                <h2 className="font-bold text-sm sf-display" style={{ color: "var(--ink-900)" }}>
+                  Input Antropometri Anak
+                </h2>
+                <p className="text-[11px] font-medium" style={{ color: "var(--ink-300)" }}>
+                  Masukkan data fisik valid sesuai KMS Posyandu
+                </p>
               </div>
             </div>
 
             <form onSubmit={handlePredictSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap Anak</label>
-                <input 
-                  type="text" 
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
+                <label className="block text-xs font-bold mb-1" style={{ color: "var(--ink-700)" }}>
+                  Nama Lengkap Anak
+                </label>
+                <input
+                  type="text"
+                  required
+                  className="sf-input"
                   placeholder="Contoh: Siti Aminah"
                   value={formData.nama_anak}
-                  onChange={(e) => setFormData({...formData, nama_anak: e.target.value})}
-                  required
+                  onChange={(e) => setFormData({ ...formData, nama_anak: e.target.value })}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin</label>
-                <select 
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
+                <label className="block text-xs font-bold mb-1" style={{ color: "var(--ink-700)" }}>
+                  Jenis Kelamin
+                </label>
+                <select
+                  className="sf-input"
                   value={formData.jenis_kelamin}
-                  onChange={(e) => setFormData({...formData, jenis_kelamin: e.target.value})}
+                  onChange={(e) => setFormData({ ...formData, jenis_kelamin: e.target.value })}
                 >
                   <option value="Laki-laki">Laki-laki</option>
                   <option value="Perempuan">Perempuan</option>
@@ -106,124 +347,172 @@ export default function DashboardMain({ user, childContext, setChildContext, onL
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Usia (Bulan)</label>
-                  <input 
-                    type="number" 
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
+                  <label className="block text-xs font-bold mb-1" style={{ color: "var(--ink-700)" }}>
+                    Usia (Bln)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    max="60"
+                    className="sf-input"
                     value={formData.usia_bulan}
-                    onChange={(e) => setFormData({...formData, usia_bulan: e.target.value})}
-                    min="0" max="60" required
+                    onChange={(e) => setFormData({ ...formData, usia_bulan: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Berat (kg)</label>
-                  <input 
-                    type="number" step="0.1"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
+                  <label className="block text-xs font-bold mb-1" style={{ color: "var(--ink-700)" }}>
+                    Berat (kg)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    required
+                    className="sf-input"
                     value={formData.berat_kg}
-                    onChange={(e) => setFormData({...formData, berat_kg: e.target.value})}
-                    required
+                    onChange={(e) => setFormData({ ...formData, berat_kg: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Tinggi (cm)</label>
-                  <input 
-                    type="number" step="0.1"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
-                    value={formData.tinggi_cm}
-                    onChange={(e) => setFormData({...formData, tinggi_cm: e.target.value})}
+                  <label className="block text-xs font-bold mb-1" style={{ color: "var(--ink-700)" }}>
+                    Tinggi (cm)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
                     required
+                    className="sf-input"
+                    value={formData.tinggi_cm}
+                    onChange={(e) => setFormData({ ...formData, tinggi_cm: e.target.value })}
                   />
                 </div>
               </div>
 
-              <button type="submit" className="w-full mt-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-xs py-3 rounded-xl hover:shadow-lg transition flex items-center justify-center gap-1.5">
-                <span>🤖</span> Hitung &amp; Analisis AI+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="sf-btn-primary w-full text-white font-bold text-xs py-3 rounded-xl transition disabled:opacity-50"
+                style={{ background: "var(--teal-500)", boxShadow: "0 16px 32px -14px rgba(14,163,133,0.5)" }}
+              >
+                {isLoading ? (
+                  <span className="inline-flex items-center gap-2">
+                    <span className="sf-spin">⏳</span> Memproses Data ML...
+                  </span>
+                ) : (
+                  "🤖 Hitung & Analisis AI+"
+                )}
               </button>
             </form>
-          </div>
+          </Reveal>
 
-          <button onClick={() => setView("landing")} className="w-full bg-white hover:bg-slate-100 text-slate-666 text-xs font-semibold py-2.5 rounded-xl transition border border-slate-200 shadow-2xs">
+          <button
+            onClick={() => setView("landing")}
+            className="w-full bg-white text-xs font-semibold py-2.5 rounded-xl border transition sf-link"
+            style={{ color: "var(--ink-500)", borderColor: "var(--line)" }}
+          >
             ← Kembali ke Landing Page
           </button>
         </section>
 
-        {/* KOLOM KANAN: RUANG PANEL HASIL PREDIKSI & AFIRMASI AI */}
-        <section className="lg:col-span-7 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-5">
-            <div className="flex items-center gap-2.5">
-              <span className="p-2 bg-emerald-50 text-emerald-600 rounded-xl text-lg">🎯</span>
-              <div>
-                <h2 className="font-bold text-slate-900 text-sm sm:text-base">Hasil Evaluasi Diagnostik</h2>
-                <p className="text-[11px] text-slate-400 font-medium">Sinkronisasi Model XGBoost &amp; WHO Standards</p>
-              </div>
+        {/* KOLOM KANAN: STATUS DIAGNOSTIK & KONSULTASI INTERAKTIF GEMMA */}
+        <section className="lg:col-span-7 flex flex-col space-y-4 h-full">
+          {/* Box Status Evaluasi Diagnostik XGBoost */}
+          <Reveal className="sf-card bg-white border p-5 rounded-2xl space-y-3" style={{ borderColor: "var(--line)" }}>
+            <div className="flex items-center gap-2">
+              <span className="p-1.5 rounded-lg text-sm" style={{ background: "var(--mint-100)", color: "var(--teal-500)" }}>
+                🎯
+              </span>
+              <h2 className="font-bold text-xs sm:text-sm sf-display" style={{ color: "var(--ink-900)" }}>
+                Hasil Evaluasi Diagnostik ML
+              </h2>
             </div>
 
-            <div className={`p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 transition-colors ${
-              childContext.kategori === "Normal" ? "bg-emerald-50/70 border-emerald-100 text-emerald-900" :
-              childContext.kategori === "Risiko Stunting" ? "bg-amber-50/70 border-amber-100 text-amber-900" :
-              "bg-red-50/70 border-red-100 text-red-900"
-            }`}>
+            <div
+              className="sf-status-card p-4 rounded-xl border flex items-center justify-between gap-2"
+              style={{ background: tone.bg, borderColor: tone.border, color: tone.text }}
+            >
               <div>
-                <span className="text-[10px] font-bold tracking-wider uppercase opacity-60 block">Status Gizi Gizi:</span>
-                <h3 className="text-xl sm:text-2xl font-black mt-0.5 tracking-tight">{childContext.kategori}</h3>
-                <p className="text-xs mt-1 font-medium opacity-80">
-                  Subjek: <span className="font-bold">{childContext.nama_anak}</span> ({childContext.jenis_kelamin}, {childContext.usia_bulan} Bln)
-                </p>
+                <span className="text-[9px] font-bold tracking-wider uppercase opacity-70 block sf-mono">Status Gizi:</span>
+                <h3 className="text-base font-black mt-0.5 sf-display">
+                  {childContext?.kategori || "Menunggu data input..."}
+                </h3>
+                {childContext?.waktu_pemulihan && (
+                  <p className="text-[10px] font-medium mt-0.5 opacity-80">{childContext.waktu_pemulihan}</p>
+                )}
               </div>
-              <div className="flex">
-                <span className={`px-4 py-2 font-bold text-xs rounded-xl shadow-2xs ${
-                  childContext.kategori === "Normal" ? "bg-emerald-600 text-white" :
-                  childContext.kategori === "Risiko Stunting" ? "bg-amber-500 text-white" :
-                  "bg-red-600 text-white"
-                }`}>
-                  {childContext.kategori === "Normal" ? "✅ Optimal" : childContext.kategori === "Risiko Stunting" ? "⚠️ Waspada" : "🚨 Butuh Aksi"}
+              {tone.label && (
+                <span
+                  className="px-3 py-1 font-bold text-[10px] rounded-lg text-white shadow-2xs"
+                  style={{ background: tone.badgeBg }}
+                >
+                  {tone.label}
                 </span>
+              )}
+            </div>
+          </Reveal>
+
+          {/* 💬 WIDGET CHATBOX GEMMA AI */}
+          <Reveal className="sf-card bg-white border flex-1 flex flex-col rounded-2xl overflow-hidden min-h-[400px]" style={{ borderColor: "var(--line)" }}>
+            <div
+              className="text-white px-4 py-3 flex items-center justify-between"
+              style={{ background: "linear-gradient(135deg, var(--ink-900), #0A3B31)" }}
+            >
+              <div className="flex items-center gap-2">
+                <span className="sf-pulse-dot w-2 h-2 rounded-full" style={{ background: "var(--emerald-500)" }}></span>
+                <h3 className="text-xs font-bold tracking-wide sf-display">🤖 Asisten Gizi Gemma AI+</h3>
               </div>
+              <span className="text-[10px] sf-mono" style={{ color: "var(--mint-400)" }}>
+                Live Context Injected
+              </span>
             </div>
 
-            {/* KONDISIONAL AFIRMASI (NORMAL) */}
-            {childContext.kategori === "Normal" && (
-              <div className="p-4 bg-gradient-to-br from-emerald-50/30 to-teal-50/30 border border-emerald-100/50 rounded-2xl space-y-3 animate-fadeIn">
-                <div className="flex items-start gap-3">
-                  <span className="text-xl mt-0.5">🎉</span>
-                  <div>
-                    <h4 className="text-xs font-bold text-emerald-900">Afirmasi Positif Tumbuh Kembang</h4>
-                    <p className="text-xs text-slate-600 leading-relaxed mt-1">
-                      Luar biasa! Struktur pertumbuhan fisik <strong className="text-emerald-700">{childContext.nama_anak}</strong> saat ini berjalan sangat optimal dan sesuai dengan kurva baku WHO. Ini membuktikan bahwa pola asuh dan pemenuhan nutrisi makro yang Anda berikan sudah sangat hebat!
-                    </p>
+            <div className="sf-scrollbar flex-1 p-4 overflow-y-auto space-y-3 max-h-[340px] text-xs">
+              {chatHistory.map((chat, idx) => (
+                <div key={idx} className={`sf-bubble flex ${chat.sender === "user" ? "justify-end" : "justify-start"}`}>
+                  <div
+                    className="max-w-[85%] rounded-2xl p-3 leading-relaxed whitespace-pre-line shadow-2xs"
+                    style={
+                      chat.sender === "user"
+                        ? { background: "var(--teal-500)", color: "white", borderBottomRightRadius: 4 }
+                        : { background: "var(--mint-50)", color: "var(--ink-900)", border: "1px solid var(--line)", borderBottomLeftRadius: 4 }
+                    }
+                  >
+                    {chat.text}
                   </div>
                 </div>
-                
-                <div className="pt-2 border-t border-emerald-100/40">
-                  <span className="text-[10px] font-extrabold uppercase text-emerald-700 tracking-wider block mb-1.5">💡 Rekomendasi Hidup Sehat &amp; Pola Makan:</span>
-                  <ul className="text-xs text-slate-600 space-y-1.5 list-disc list-inside">
-                    <li><span className="font-semibold text-slate-700">Pertahankan Variasi Menu:</span> Selalu jaga konsistensi menu harian dengan porsi 4 bintang.</li>
-                    <li><span className="font-semibold text-slate-700">Kunci Protein Hewani:</span> Tetap utamakan minimal satu butir telur atau ikan laut setiap hari.</li>
-                    <li><span className="font-semibold text-slate-700">Pantau Berkala:</span> Rutin lakukan penimbangan di Posyandu setiap bulan.</li>
-                  </ul>
+              ))}
+              {chatLoading && (
+                <div className="flex justify-start">
+                  <div
+                    className="rounded-2xl p-3 shadow-2xs italic flex items-center gap-2"
+                    style={{ background: "var(--mint-50)", border: "1px solid var(--line)", color: "var(--ink-300)", borderBottomLeftRadius: 4 }}
+                  >
+                    <span className="sf-spin">⏳</span> Gemma sedang menyusun jawaban...
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+              <div ref={chatEndRef} />
+            </div>
 
-            {/* KONDISIONAL ESTIMASI PEMULIHAN (STUNTING / RISIKO) */}
-            {childContext.kategori !== "Normal" && (
-              <div className="p-4 bg-gradient-to-br from-amber-50/30 to-orange-50/30 border border-amber-100/50 rounded-2xl space-y-2 animate-fadeIn">
-                <div className="flex items-start gap-3">
-                  <span className="text-xl mt-0.5">⏳</span>
-                  <div>
-                    <h4 className="text-xs font-bold text-amber-900">Prediksi Garis Waktu Pemulihan Anak</h4>
-                    <p className="text-xs text-slate-600 leading-relaxed mt-1">Berdasarkan kalkulasi deviasi tinggi badan, jendela peluang pemulihan terbaik:</p>
-                    <div className="mt-2 text-xs font-bold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-100 inline-block">
-                      🎯 {childContext.waktu_pemulihan}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-          
-          {/* Slot integrasi milik temanmu nanti ditaruh di bawah sini */}
+            <form onSubmit={handleSendChat} className="p-3 border-t flex gap-2" style={{ background: "var(--mint-50)", borderColor: "var(--line)" }}>
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder={childContext?.kategori ? "Ketik 'rekomendasi makanan' di sini..." : "Silakan isi form hitung AI+ dahulu..."}
+                disabled={chatLoading}
+                className="sf-input flex-1"
+              />
+              <button
+                type="submit"
+                disabled={chatLoading || !chatInput.trim()}
+                className="sf-btn-primary text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow-2xs disabled:opacity-50"
+                style={{ background: chatLoading || !chatInput.trim() ? "var(--ink-300)" : "var(--teal-500)" }}
+              >
+                Kirim
+              </button>
+            </form>
+          </Reveal>
         </section>
       </main>
     </div>
